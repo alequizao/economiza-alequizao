@@ -1,5 +1,5 @@
 {
-  "versao": "2.0.0",
-  "data": "2026-10-30 10:24",
-  "descricao": "Horário de Maceió, vendas 48h na loja, rate limit na API, assets locais, atualização automática, páginas SEO/GEO"
+  "versao": "2.1.0",
+  "data": "2026-10-30 11:01",
+  "descricao": "Quantidade de vendas por produto na loja (visão Por produto nas 48 h, selo ×N na linha do tempo e contador no card de Todos os produtos)"
 }

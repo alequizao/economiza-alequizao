@@ -290,6 +290,7 @@
         let lojaProdutos = [];      // produtos da loja aberta
         let lojaVendas48 = [];      // vendas das últimas 48 h na loja aberta
         let lojaVendasExpandido = false;
+        let lojaVisao48 = 'produto';  // 'produto' = agrupado com quantidade de vendas | 'tempo' = linha do tempo
         let lojaAba = '48h';
 
         async function estabPost(payload) {
@@ -355,6 +356,7 @@
                 document.getElementById('estab-tab-48h-n').textContent = lojaVendas48.length;
                 document.getElementById('estab-tab-prod-n').textContent = lojaProdutos.length;
                 lojaVendasExpandido = false;
+                visao48(lojaVisao48, false);
                 abaLoja('48h');
                 renderProdutosLoja();
                 renderVendas48h();
@@ -379,7 +381,37 @@
             });
         }
 
-        // Vendas das últimas 48 horas nesta loja (mais recentes primeiro)
+        // Alterna a visão da aba "Últimas 48 horas": por produto (quantidade de vendas) ou linha do tempo
+        function visao48(qual, render = true) {
+            lojaVisao48 = qual;
+            ['produto', 'tempo'].forEach(k => {
+                const b = document.getElementById('estab-visao-' + k);
+                if (!b) return;
+                const on = k === qual;
+                b.classList.toggle('bg-green-600', on); b.classList.toggle('text-white', on);
+                b.classList.toggle('bg-white', !on); b.classList.toggle('text-gray-600', !on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            try { localStorage.setItem('ea_visao48', qual); } catch (e) {}
+            if (render) renderVendas48h();
+        }
+        try { if (localStorage.getItem('ea_visao48') === 'tempo') lojaVisao48 = 'tempo'; } catch (e) {}
+
+        // Agrupa as vendas de 48 h por produto: quantidade, último preço, menor/maior, última venda
+        function agruparVendas48(itens) {
+            const m = new Map();
+            itens.forEach(v => {
+                const k = (v.codigo || '') + '|' + (v.gtin || '');
+                let g = m.get(k);
+                if (!g) { g = { codigo: v.codigo, gtin: v.gtin, descricao: v.descricao, tipo_combustivel: v.tipo_combustivel, vendas: 0, menor: +v.valor, maior: +v.valor, valor_atual: +v.valor, ultima_venda: v.data_venda }; m.set(k, g); }
+                g.vendas++;
+                g.menor = Math.min(g.menor, +v.valor); g.maior = Math.max(g.maior, +v.valor);
+                if (String(v.data_venda) > String(g.ultima_venda)) { g.ultima_venda = v.data_venda; g.valor_atual = +v.valor; g.descricao = v.descricao || g.descricao; }
+            });
+            return [...m.values()];
+        }
+
+        // Vendas das últimas 48 horas nesta loja
         function renderVendas48h() {
             const t = document.getElementById('estab-filtro').value.toLowerCase().trim();
             const box = document.getElementById('estab-vendas48-lista');
@@ -387,13 +419,47 @@
             let itens = lojaVendas48.filter(v => !t || [v.descricao, v.gtin, v.codigo].filter(Boolean).join(' ').toLowerCase().includes(t));
             itens.sort((a, b) => String(b.data_venda).localeCompare(String(a.data_venda)));
             const total = itens.length;
-            const LIMITE = 60;
-            const mostrar = lojaVendasExpandido ? itens : itens.slice(0, LIMITE);
+            const grupos = agruparVendas48(itens);
+            const qtdPorProduto = new Map(grupos.map(g => [(g.codigo || '') + '|' + (g.gtin || ''), g.vendas]));
             const ultima = itens[0] ? tempoRelativo(itens[0].data_venda).toLowerCase() : null;
             resumo.innerHTML = total
-                ? `<i class="ph-bold ph-receipt text-green-600 mr-1"></i> <strong>${total}</strong> venda(s) nas últimas 48 horas${t ? ' com este filtro' : ''} · última ${ultima}`
+                ? `<i class="ph-bold ph-receipt text-green-600 mr-1"></i> <strong>${total}</strong> venda(s) de <strong>${grupos.length}</strong> produto(s) nas últimas 48 horas${t ? ' com este filtro' : ''} · última ${ultima}`
                 : `<i class="ph-bold ph-clock text-gray-400 mr-1"></i> Nenhuma venda registrada nesta loja nas últimas 48 horas${t ? ' com este filtro' : ''}.`;
             if (!total) { box.innerHTML = ''; return; }
+
+            // ---- Visão "Por produto": quantidade de vendas de cada produto ----
+            if (lojaVisao48 === 'produto') {
+                const ordem = document.getElementById('estab-ordenar').value;
+                if (ordem === 'preco')       grupos.sort((a, b) => a.valor_atual - b.valor_atual);
+                else if (ordem === 'nome')   grupos.sort((a, b) => String(a.descricao || '').localeCompare(String(b.descricao || ''), 'pt-BR'));
+                else if (ordem === 'recente') grupos.sort((a, b) => String(b.ultima_venda).localeCompare(String(a.ultima_venda)));
+                else                         grupos.sort((a, b) => b.vendas - a.vendas || String(b.ultima_venda).localeCompare(String(a.ultima_venda))); // mais vendido (padrão)
+                const maxV = grupos[0] ? Math.max(...grupos.map(g => g.vendas)) : 1;
+                box.innerHTML = grupos.map((g, i) => {
+                    const pct = Math.max(6, Math.round(g.vendas / maxV * 100));
+                    const variou = g.menor !== g.maior;
+                    return `<div class="bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3 flex items-center gap-3">
+                        <div class="shrink-0 text-center w-14">
+                            <div class="text-2xl font-extrabold text-green-600 leading-none">${g.vendas}</div>
+                            <div class="text-[10px] text-gray-400 mt-1 uppercase tracking-wide">${g.vendas === 1 ? 'venda' : 'vendas'}</div>
+                        </div>
+                        <div class="flex-grow min-w-0">
+                            <p class="text-sm font-semibold text-gray-800 uppercase leading-tight line-clamp-2" title="${esc(g.descricao || '')}">${esc(g.descricao || ('Cód. ' + g.codigo))}</p>
+                            <div class="h-1.5 rounded-full bg-gray-100 mt-1.5 overflow-hidden" aria-hidden="true"><div class="h-full rounded-full bg-green-500" style="width:${pct}%"></div></div>
+                            <p class="text-[11px] text-gray-400 mt-1">Última ${tempoCurto(g.ultima_venda)}${variou ? ` · de ${fmtPreco(g.menor)} a ${fmtPreco(g.maior)}` : ''}${g.gtin && g.gtin !== '0' ? ` · <i class="ph-bold ph-barcode"></i> ${esc(g.gtin)}` : ''}</p>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <div class="text-lg font-bold text-green-600 leading-none">${fmtPreco(g.valor_atual)}</div>
+                            <div class="text-[10px] text-gray-400 mt-1">último preço</div>
+                        </div>
+                    </div>`;
+                }).join('');
+                return;
+            }
+
+            // ---- Visão "Linha do tempo": venda por venda, agrupadas por dia ----
+            const LIMITE = 60;
+            const mostrar = lojaVendasExpandido ? itens : itens.slice(0, LIMITE);
             let diaAnterior = '';
             let html = '';
             mostrar.forEach(v => {
@@ -404,6 +470,7 @@
                     html += `<div class="col-span-full text-[11px] font-bold uppercase tracking-wide text-gray-400 mt-3 first:mt-0">${dia}</div>`;
                 }
                 const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' });
+                const qtd = qtdPorProduto.get((v.codigo || '') + '|' + (v.gtin || '')) || 1;
                 html += `<div class="bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3 flex items-center gap-3">
                     <div class="shrink-0 text-center w-14">
                         <div class="text-base font-bold text-gray-800 leading-none">${hora}</div>
@@ -411,7 +478,7 @@
                     </div>
                     <div class="flex-grow min-w-0">
                         <p class="text-sm font-semibold text-gray-800 uppercase leading-tight line-clamp-2" title="${esc(v.descricao || '')}">${esc(v.descricao || ('Cód. ' + v.codigo))}</p>
-                        <p class="text-[11px] text-gray-400 mt-0.5">${v.tipo_combustivel ? esc(v.tipo_combustivel) : (v.gtin && v.gtin !== '0' ? '<i class="ph-bold ph-barcode mr-1"></i>' + esc(v.gtin) : 'Cód. ' + esc(v.codigo || ''))}</p>
+                        <p class="text-[11px] text-gray-400 mt-0.5">${qtd > 1 ? `<span class="inline-block rounded-full bg-green-50 text-green-700 font-semibold px-1.5 mr-1" title="Vendas deste produto nas últimas 48 horas">×${qtd} em 48 h</span>` : ''}${v.tipo_combustivel ? esc(v.tipo_combustivel) : (v.gtin && v.gtin !== '0' ? '<i class="ph-bold ph-barcode mr-1"></i>' + esc(v.gtin) : 'Cód. ' + esc(v.codigo || ''))}</p>
                     </div>
                     <div class="shrink-0 text-right">
                         <div class="text-lg font-bold text-green-600 leading-none">${fmtPreco(v.valor)}</div>
@@ -447,15 +514,15 @@
             box.innerHTML = itens.map(p => {
                 const variou = p.menor != p.maior;
                 return `<div class="prod-card bg-white rounded-xl overflow-hidden flex flex-col">
-                    <div class="card-head text-white px-4 py-3">
+                    <div class="card-head text-white px-4 py-3 flex items-start justify-between gap-2">
                         <h3 class="text-sm font-bold uppercase leading-tight">${esc(p.descricao || ('Cód. ' + p.codigo))}</h3>
+                        <span class="shrink-0 inline-flex items-center gap-1 rounded-full bg-green-50 text-green-700 text-xs font-bold px-2 py-0.5 whitespace-nowrap" title="Vendas registradas deste produto nesta loja"><i class="ph-bold ph-receipt"></i>${Number(p.vendas||0).toLocaleString('pt-BR')} ${Number(p.vendas||0) === 1 ? 'venda' : 'vendas'}</span>
                     </div>
                     <div class="px-4 py-4 flex-grow">
                         <p class="text-2xl font-bold text-green-600 leading-none">${fmtPreco(p.valor_atual)}</p>
                         <p class="text-[11px] text-gray-500 mt-1">Último preço · ${tempoRelativo(p.ultima_venda)}</p>
                         ${variou ? `<p class="text-[11px] text-gray-400 mt-1">Variou de ${fmtPreco(p.menor)} a ${fmtPreco(p.maior)}</p>` : ''}
                         <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-gray-400">
-                            <span title="Vendas registradas deste produto nesta loja"><i class="ph-bold ph-receipt mr-1 text-green-600"></i>Vendido ${Number(p.vendas||0)}×</span>
                             ${p.gtin && p.gtin !== '0' ? `<span><i class="ph-bold ph-barcode mr-1 text-green-600"></i>${esc(p.gtin)}</span>` : ''}
                         </div>
                     </div>

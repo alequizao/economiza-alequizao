@@ -291,7 +291,11 @@ if (seo_rotear($basePath)) exit;
                     <button id="estab-tab-prod" role="tab" aria-selected="false" onclick="abaLoja('prod')" class="bg-white text-gray-600 px-4 py-2 rounded-full text-sm font-semibold shadow-sm transition border border-gray-200"><i class="ph-bold ph-package mr-1"></i>Todos os produtos <span id="estab-tab-prod-n" class="ml-1 inline-block min-w-[1.5rem] text-center rounded-full bg-black/10 px-1.5 text-xs">0</span></button>
                 </div>
                 <div id="estab-vendas48" role="tabpanel">
-                    <p id="estab-vendas48-resumo" class="text-center text-gray-700 font-medium mb-3"></p>
+                    <p id="estab-vendas48-resumo" class="text-center text-gray-700 font-medium mb-2"></p>
+                    <div class="flex justify-center gap-1 mb-3 text-xs" aria-label="Como ver as vendas">
+                        <button id="estab-visao-produto" type="button" aria-pressed="true" onclick="visao48('produto')" class="bg-green-600 text-white px-3 py-1.5 rounded-full font-semibold border border-gray-200 transition"><i class="ph-bold ph-receipt mr-1"></i>Por produto</button>
+                        <button id="estab-visao-tempo" type="button" aria-pressed="false" onclick="visao48('tempo')" class="bg-white text-gray-600 px-3 py-1.5 rounded-full font-semibold border border-gray-200 transition"><i class="ph-bold ph-clock-counter-clockwise mr-1"></i>Linha do tempo</button>
+                    </div>
                     <div id="estab-vendas48-lista" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-w-4xl mx-auto"></div>
                 </div>
                 <div id="estab-produtos-wrap" role="tabpanel" class="hidden">

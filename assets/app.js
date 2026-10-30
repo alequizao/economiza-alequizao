@@ -186,11 +186,37 @@
             await consultar(API_FUEL, payload, 'update-time-f');
         }
 
+        /* ----------------- Leitura segura de JSON -----------------
+           Se o servidor/Cloudflare devolver HTML (502, 504, manutenção), não mostramos o
+           erro cru do JSON.parse e sim uma mensagem humana. */
+        async function lerJson(resp) {
+            const texto = await resp.text();
+            try { return JSON.parse(texto); }
+            catch (e) {
+                const err = new Error(resp.ok
+                    ? 'Resposta inesperada do servidor. Tente de novo.'
+                    : `Servidor indisponível no momento (erro ${resp.status}). Tente de novo em alguns segundos.`);
+                err.status = resp.status; err.naoJson = true; throw err;
+            }
+        }
+        // POST JSON com 1 nova tentativa automática em erro 5xx / falha de rede
+        async function postJson(url, payload, opts = {}) {
+            let resp;
+            for (let tent = 0; tent < 2; tent++) {
+                try {
+                    resp = await fetch(url, Object.assign({ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) }, opts));
+                    if (resp.status < 500 || tent === 1) break;
+                } catch (e) { if (tent === 1) throw new Error('Sem conexão com o servidor. Verifique sua internet e tente de novo.'); }
+                await new Promise(r => setTimeout(r, 1200));
+            }
+            return resp;
+        }
+
         /* ----------------- Consulta genérica ----------------- */
         async function consultar(url, payload, updateEl) {
             try {
-                const resp = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-                const data = await resp.json();
+                const resp = await postJson(url, payload);
+                const data = await lerJson(resp);
                 if (!resp.ok) throw new Error(data.message || ('Erro ' + resp.status));
 
                 const itens = (data.conteudo || []).filter(i => i.produto && i.produto.venda);
@@ -294,8 +320,10 @@
         let lojaAba = '48h';
 
         async function estabPost(payload) {
-            const resp = await fetch(API_ESTAB, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-            return await resp.json();
+            const resp = await postJson(API_ESTAB, payload);
+            const data = await lerJson(resp);
+            if (!resp.ok) throw new Error(data.message || `Servidor indisponível (erro ${resp.status}). Tente de novo.`);
+            return data;
         }
 
         async function pesquisarEstab(ev) {
@@ -311,7 +339,7 @@
                 const lojas = data.estabelecimentos || [];
                 if (!lojas.length) { lista.innerHTML = ''; document.getElementById('estab-vazio').classList.remove('hidden'); return false; }
                 renderLojas(lojas);
-            } catch (e) { lista.innerHTML = ''; showError('Não foi possível buscar agora.'); }
+            } catch (e) { lista.innerHTML = ''; showError(e.message || 'Não foi possível buscar agora.'); }
             return false;
         }
 
@@ -360,7 +388,7 @@
                 abaLoja('48h');
                 renderProdutosLoja();
                 renderVendas48h();
-            } catch (e) { showError('Não foi possível carregar a loja.'); }
+            } catch (e) { showError(e.message || 'Não foi possível carregar a loja.'); }
         }
 
         function voltarLojas() {
@@ -639,7 +667,7 @@
                 method: 'POST', headers: {'Content-Type':'application/json'},
                 credentials: 'same-origin', body: JSON.stringify(body || {})
             });
-            const data = await resp.json().catch(() => ({}));
+            const data = await resp.text().then(t => { try { return JSON.parse(t); } catch (e) { return {}; } });
             return { ok: resp.ok && data.ok, status: resp.status, data };
         }
 

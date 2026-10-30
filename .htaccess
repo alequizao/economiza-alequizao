@@ -5,6 +5,12 @@ RewriteEngine On
     Require all denied
 </FilesMatch>
 
+# Oculta /index.php da barra de endereço: GET /index.php[?x] -> /[?x] (301). POSTs das consultas não são tocados.
+RewriteCond %{REQUEST_METHOD} =GET
+RewriteCond %{THE_REQUEST} \s/+[^\s?]*index\.php[\s?] [NC]
+RewriteCond %{REQUEST_URI} ^(.*/)index\.php$
+RewriteRule ^index\.php$ %1 [R=301,L]
+
 # sitemap dinâmico
 RewriteRule ^sitemap\.xml$ index.php [L]
 

@@ -38,6 +38,14 @@ function sefaz_consultar($metodo, $body, $appToken, $usarCache = true) {
     $result  = curl_exec($ch);
     $status  = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curlErr = curl_error($ch);
+    // Uma 2ª tentativa rápida: a SEFAZ costuma falhar por soluço de conexão, não por indisponibilidade longa
+    if (($result === false || $status === 0 || $status >= 500) && empty($GLOBALS['sefaz_sem_retry'])) {
+        usleep(400000);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+        $result2 = curl_exec($ch);
+        $status2 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($result2 !== false && $status2 > 0 && $status2 < 500) { $result = $result2; $status = $status2; $curlErr = ''; }
+    }
     curl_close($ch);
 
     if ($result === false || $status === 0) {

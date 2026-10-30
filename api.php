@@ -154,7 +154,16 @@ require_once __DIR__ . '/sefaz.php';
 [$status, $result, $data, $cacheTag] = sefaz_consultar($metodo, $body, $appToken, true);
 
 if ($cacheTag === 'ERR' || $status >= 400) {
-    http_response_code($status >= 400 ? $status : 502);
+    // 502/504 NUNCA saem daqui: o Cloudflare troca a resposta da origem pela página HTML dele
+    // e o app quebra ao ler JSON ("Unexpected token '<'"). Usamos 503 + JSON + Retry-After.
+    $http = ($status >= 400 && $status !== 502 && $status !== 504) ? $status : 503;
+    if ($http === 503) {
+        header('Retry-After: 10');
+        $result = json_encode(['message' => 'A SEFAZ não respondeu agora. Tente de novo em alguns segundos.',
+                               'detalhe' => json_decode($result, true)['detalhe'] ?? null,
+                               'sefaz_status' => $status], JSON_UNESCAPED_UNICODE);
+    }
+    http_response_code($http);
     echo $result;
     exit;
 }

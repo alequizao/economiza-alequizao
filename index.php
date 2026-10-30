@@ -265,9 +265,14 @@ if (seo_rotear($basePath)) exit;
             <div id="estab-detalhe" class="hidden mt-5">
                 <div class="bg-white rounded-2xl shadow-md p-5 mb-4">
                     <button onclick="voltarLojas()" class="text-sm text-green-600 hover:underline mb-2"><i class="ph-bold ph-arrow-left mr-1"></i> Voltar às lojas</button>
-                    <h2 id="estab-nome" class="text-lg font-bold text-gray-800"></h2>
-                    <p id="estab-end" class="text-sm text-gray-500"></p>
-                    <p id="estab-meta" class="text-xs text-gray-400 mt-1"></p>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h2 id="estab-nome" class="text-lg font-bold text-gray-800"></h2>
+                            <p id="estab-end" class="text-sm text-gray-500"></p>
+                            <p id="estab-meta" class="text-xs text-gray-400 mt-1"></p>
+                        </div>
+                        <button onclick="cardLoja()" class="shrink-0 bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg transition text-xs font-medium" title="Enviar card desta loja com imagem e link"><i class="ph-bold ph-whatsapp-logo mr-1"></i> Enviar card</button>
+                    </div>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 max-w-3xl mx-auto mb-4">
                     <div class="relative flex-grow">
@@ -374,6 +379,24 @@ if (seo_rotear($basePath)) exit;
     </main>
 
     <!-- Modal Histórico -->
+    <!-- Prévia do card para compartilhar -->
+    <div id="cardModal" class="hidden fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <h3 class="font-bold text-gray-800 text-sm"><i class="ph-bold ph-whatsapp-logo text-green-600 mr-1"></i> Card para enviar</h3>
+                <button onclick="fecharCard()" class="text-gray-400 hover:text-gray-700 p-1" aria-label="Fechar"><i class="ph-bold ph-x text-lg"></i></button>
+            </div>
+            <div class="overflow-y-auto px-4 pt-3 flex-1 min-h-0">
+                <img id="cardImg" alt="Prévia do card" class="w-full rounded-xl shadow-md opacity-0 transition-opacity duration-300 bg-gray-100" style="aspect-ratio:1080/1350">
+                <p id="cardStatus" class="text-xs text-gray-500 text-center mt-3"></p>
+            </div>
+            <div class="px-4 py-3 border-t border-gray-100 grid grid-cols-3 gap-2">
+                <button onclick="baixarCard()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-2.5 rounded-lg text-xs font-medium"><i class="ph-bold ph-package mr-1"></i> Salvar</button>
+                <button onclick="copiarTextoCard()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-2.5 rounded-lg text-xs font-medium"><i class="ph-bold ph-receipt mr-1"></i> Copiar texto</button>
+                <button id="cardBtnEnviar" onclick="enviarCard()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-2.5 rounded-lg text-xs font-bold"><i class="ph-bold ph-whatsapp-logo mr-1"></i> Enviar</button>
+            </div>
+        </div>
+    </div>
     <div id="historicoModal" class="fixed inset-0 bg-gray-900/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 transition-all duration-300" id="historicoModalContent">
             <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/80">

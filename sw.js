@@ -3,7 +3,7 @@
  * https://github.com/alequizao · © 2026 Alequizao. Todos os direitos reservados.
  */
 /* Service Worker - Economiza Alequizão (PWA) */
-const VERSION = '2.1.1'; // mantido em sincronia com versao.json pelo publicar.sh
+const VERSION = '2.1.2'; // mantido em sincronia com versao.json pelo publicar.sh
 const CACHE = 'economiza-al-' + VERSION;
 const BASE = '/economizaalagoas/';
 

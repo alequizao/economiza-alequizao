@@ -539,7 +539,8 @@
 
             const box = document.getElementById('estab-produtos');
             if (!itens.length) { box.innerHTML = '<p class="col-span-full text-center text-gray-400 py-8">Nenhum produto encontrado.</p>'; return; }
-            box.innerHTML = itens.map(p => {
+            window._lojaItensRender = itens;
+            box.innerHTML = itens.map((p, i) => {
                 const variou = p.menor != p.maior;
                 return `<div class="prod-card bg-white rounded-xl overflow-hidden flex flex-col">
                     <div class="card-head text-white px-4 py-3 flex items-start justify-between gap-2">
@@ -553,6 +554,9 @@
                         <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-gray-400">
                             ${p.gtin && p.gtin !== '0' ? `<span><i class="ph-bold ph-barcode mr-1 text-green-600"></i>${esc(p.gtin)}</span>` : ''}
                         </div>
+                    </div>
+                    <div class="px-4 py-3 flex gap-2 border-t border-gray-100">
+                        <button onclick='cardProdutoLoja(${i})' class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-2 rounded-lg transition text-xs font-medium"><i class="ph-bold ph-whatsapp-logo mr-1"></i> Enviar card</button>
                     </div>
                 </div>`;
             }).join('');
@@ -607,21 +611,242 @@
                         <button onclick='monitorarItem(${idx})' class="flex-1 bg-amber-400 hover:bg-amber-500 text-gray-900 px-2 py-2 rounded-lg transition text-xs font-medium" title="Monitorar preços"><i class="ph-bold ph-bell-ringing mr-1"></i> Monitorar</button>
                         ${temHist ? `<button onclick='abrirModalHistorico(${idx})' class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 px-2 py-2 rounded-lg transition text-xs"><i class="ph-bold ph-clock-counter-clockwise mr-1"></i> Histórico</button>` : ''}
                         ${mapa ? `<a href="${mapa}" target="_blank" class="flex-1 bg-green-600 hover:bg-green-700 text-white px-2 py-2 rounded-lg transition text-xs text-center"><i class="ph-bold ph-path mr-1"></i> Rota</a>` : ''}
-                        <button onclick='compartilhar(${idx})' class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-2 rounded-lg transition text-xs"><i class="ph-bold ph-whatsapp-logo mr-1"></i> Enviar</button>
+                        <button onclick='compartilhar(${idx})' class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-2 rounded-lg transition text-xs" title="Enviar card com imagem e link"><i class="ph-bold ph-whatsapp-logo mr-1"></i> Enviar</button>
                     </div>
                 </div>`;
             });
             box.innerHTML = html;
         }
 
-        function compartilhar(idx) {
+        /* =================== CARD DE IMAGEM PARA COMPARTILHAR =================== */
+        const CARD_W = 1080, CARD_H = 1350;
+        const CARD_SITE = location.origin + BASE_PATH + '/';
+        let cardAtual = null; // { blob, url, texto, nome }
+
+        function cardFonte(peso, px) { return `${peso} ${px}px "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; }
+        function cardRound(ctx, x, y, w, h, r) {
+            ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+        }
+        function cardLinhas(ctx, texto, maxW, maxLinhas) {
+            const palavras = String(texto || '').split(/\s+/).filter(Boolean), linhas = []; let atual = '';
+            for (const p of palavras) {
+                const teste = atual ? atual + ' ' + p : p;
+                if (ctx.measureText(teste).width <= maxW) atual = teste;
+                else { if (atual) linhas.push(atual); atual = p; }
+            }
+            if (atual) linhas.push(atual);
+            if (linhas.length > maxLinhas) { linhas.length = maxLinhas; let u = linhas[maxLinhas - 1]; while (ctx.measureText(u + '…').width > maxW && u.length) u = u.slice(0, -1); linhas[maxLinhas - 1] = u.replace(/\s+$/, '') + '…'; }
+            return linhas;
+        }
+        function cardCortar(ctx, texto, maxW) { let t = String(texto || ''); if (ctx.measureText(t).width <= maxW) return t; while (t.length && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t.replace(/\s+$/, '') + '…'; }
+        function cardChip(ctx, x, y, texto, cor, fundo) {
+            ctx.font = cardFonte(700, 26); const w = ctx.measureText(texto).width + 44;
+            ctx.fillStyle = fundo; cardRound(ctx, x, y, w, 54, 27); ctx.fill();
+            ctx.fillStyle = cor; ctx.textBaseline = 'middle'; ctx.fillText(texto, x + 22, y + 28); ctx.textBaseline = 'alphabetic';
+            return w;
+        }
+        function cardLogo() {
+            return new Promise(res => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = BASE_PATH + '/icons/icon-192.png'; });
+        }
+        async function cardFontesProntas() {
+            try { if (document.fonts && document.fonts.load) await Promise.all([document.fonts.load('400 30px "Plus Jakarta Sans"'), document.fonts.load('700 30px "Plus Jakarta Sans"'), document.fonts.load('800 30px "Plus Jakarta Sans"')]); } catch (e) {}
+        }
+
+        /**
+         * dados = { rotulo, titulo, preco, unidade, precoNota, loja, endereco, cidade, chips:[{t,cor,fundo}], linhas:[{a,b}], rodape }
+         */
+        async function gerarCardPNG(d) {
+            await cardFontesProntas();
+            const logo = await cardLogo();
+            const c = document.createElement('canvas'); c.width = CARD_W; c.height = CARD_H;
+            const ctx = c.getContext('2d');
+            // fundo verde com brilho
+            const g = ctx.createLinearGradient(0, 0, CARD_W, CARD_H); g.addColorStop(0, '#0a7d4a'); g.addColorStop(1, '#064a2c');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, CARD_W, CARD_H);
+            ctx.globalAlpha = .12; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(CARD_W - 120, 140, 260, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(80, CARD_H - 160, 200, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+
+            // cabeçalho: logo + nome
+            if (logo) { ctx.save(); cardRound(ctx, 64, 64, 96, 96, 26); ctx.clip(); ctx.drawImage(logo, 64, 64, 96, 96); ctx.restore(); }
+            ctx.fillStyle = '#fff'; ctx.font = cardFonte(800, 44); ctx.fillText('Economiza Alequizão', 184, 112);
+            ctx.font = cardFonte(600, 24); ctx.fillStyle = 'rgba(255,255,255,.78)'; ctx.fillText('PREÇOS REAIS DAS NOTAS FISCAIS · ALAGOAS', 184, 148);
+
+            // cartão branco
+            const cx = 64, cy = 212, cw = CARD_W - 128, ch = CARD_H - 212 - 200;
+            ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 20;
+            ctx.fillStyle = '#fff'; cardRound(ctx, cx, cy, cw, ch, 40); ctx.fill(); ctx.restore();
+
+            let y = cy + 74; const px = cx + 56, maxW = cw - 112;
+            ctx.fillStyle = '#0a7d4a'; ctx.font = cardFonte(800, 26); ctx.fillText(String(d.rotulo || '').toUpperCase(), px, y); y += 54;
+
+            ctx.fillStyle = '#12231a'; ctx.font = cardFonte(800, 58);
+            const tit = cardLinhas(ctx, String(d.titulo || '').toUpperCase(), maxW, 3);
+            tit.forEach(l => { ctx.fillText(l, px, y); y += 70; }); y += 10;
+
+            if (d.preco) {
+                ctx.fillStyle = '#0a7d4a'; ctx.font = cardFonte(800, 132); ctx.fillText(d.preco, px, y + 100);
+                const pw = ctx.measureText(d.preco).width;
+                if (d.unidade) { ctx.fillStyle = '#5d6b62'; ctx.font = cardFonte(700, 30); ctx.fillText(d.unidade, px + pw + 18, y + 100); }
+                y += 150;
+                if (d.precoNota) { ctx.fillStyle = '#5d6b62'; ctx.font = cardFonte(600, 28); ctx.fillText(cardCortar(ctx, d.precoNota, maxW), px, y); y += 44; }
+                y += 16;
+            }
+
+            if (d.chips && d.chips.length) {
+                let x = px; const alt = 54;
+                for (const chip of d.chips) {
+                    ctx.font = cardFonte(700, 26); const w = ctx.measureText(chip.t).width + 44;
+                    if (x + w > px + maxW) { x = px; y += alt + 14; }
+                    cardChip(ctx, x, y, chip.t, chip.cor || '#075f38', chip.fundo || '#e3f4ea'); x += w + 14;
+                }
+                y += alt + 44;
+            }
+
+            // altura reservada ao bloco de endereço na base do cartão
+            const blocoAlt = (d.loja ? 50 : 0) + (d.endereco ? 40 : 0) + (d.cidade ? 40 : 0) + ((d.loja || d.endereco || d.cidade) ? 40 : 0);
+            if (d.linhas && d.linhas.length) {
+                const disponivel = (cy + ch - 56 - blocoAlt) - y - 30;
+                const cabem = Math.max(0, Math.floor(disponivel / 66));
+                ctx.strokeStyle = '#e3e8e0'; ctx.lineWidth = 2;
+                for (const l of d.linhas.slice(0, cabem)) {
+                    ctx.beginPath(); ctx.moveTo(px, y - 26); ctx.lineTo(px + maxW, y - 26); ctx.stroke();
+                    ctx.fillStyle = '#12231a'; ctx.font = cardFonte(700, 30);
+                    ctx.font = cardFonte(800, 30); const bw = ctx.measureText(l.b || '').width;
+                    ctx.font = cardFonte(700, 30); ctx.fillText(cardCortar(ctx, l.a, maxW - bw - 30), px, y + 12);
+                    ctx.fillStyle = '#0a7d4a'; ctx.font = cardFonte(800, 30); ctx.textAlign = 'right'; ctx.fillText(l.b || '', px + maxW, y + 12); ctx.textAlign = 'left';
+                    y += 66;
+                }
+                y += 10;
+            }
+
+            // loja / endereço (fixo na base do cartão)
+            let by = cy + ch - 56;
+            const bloco = [];
+            if (d.cidade) bloco.push({ t: d.cidade, f: cardFonte(500, 28), cor: '#5d6b62' });
+            if (d.endereco) bloco.push({ t: d.endereco, f: cardFonte(500, 28), cor: '#5d6b62' });
+            if (d.loja) bloco.push({ t: d.loja, f: cardFonte(800, 36), cor: '#12231a' });
+            for (const b of bloco) { ctx.fillStyle = b.cor; ctx.font = b.f; ctx.fillText(cardCortar(ctx, b.t, maxW), px, by); by -= (b.f.includes('36px') ? 50 : 40); }
+            if (bloco.length) { ctx.fillStyle = '#0a7d4a'; ctx.font = cardFonte(800, 24); ctx.fillText(d.ondeRotulo || 'ONDE', px, by - 6); }
+
+            // rodapé
+            const fy = CARD_H - 200;
+            ctx.fillStyle = '#fff'; ctx.font = cardFonte(800, 40); ctx.fillText('alequizao.com/economizaalagoas', 64, fy + 86);
+            ctx.font = cardFonte(600, 26); ctx.fillStyle = 'rgba(255,255,255,.85)';
+            ctx.fillText(d.rodape || 'Pesquise qualquer produto e veja onde está mais barato perto de você.', 64, fy + 128);
+            ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = cardFonte(600, 24);
+            ctx.fillText('Gerado em ' + new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), CARD_W - 64, fy + 168);
+            ctx.fillText('Desenvolvido por Alequizão', CARD_W - 64, fy + 46); ctx.textAlign = 'left';
+
+            return new Promise(res => c.toBlob(b => res(b), 'image/png'));
+        }
+
+        /* ---- janela de prévia + envio ---- */
+        async function abrirCard(dados, texto, nomeArquivo) {
+            const modal = document.getElementById('cardModal'), img = document.getElementById('cardImg'), st = document.getElementById('cardStatus');
+            if (cardAtual && cardAtual.url) URL.revokeObjectURL(cardAtual.url);
+            cardAtual = null; img.removeAttribute('src'); img.classList.add('opacity-0');
+            st.textContent = 'Gerando o card…'; modal.classList.remove('hidden');
+            try {
+                const blob = await gerarCardPNG(dados);
+                const url = URL.createObjectURL(blob);
+                cardAtual = { blob, url, texto, nome: (nomeArquivo || 'economiza-alequizao') + '.png' };
+                img.src = url; img.onload = () => img.classList.remove('opacity-0');
+                const file = new File([blob], cardAtual.nome, { type: 'image/png' });
+                const podeArquivo = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+                document.getElementById('cardBtnEnviar').textContent = podeArquivo ? 'Enviar card + link' : 'Abrir WhatsApp';
+                st.textContent = podeArquivo ? 'A imagem vai junto com o texto e o link.' : 'Neste aparelho a imagem é baixada e o WhatsApp abre com o texto e o link. É só anexar a imagem.';
+            } catch (e) { st.textContent = 'Não consegui gerar o card. Tente de novo.'; }
+        }
+        function fecharCard() { document.getElementById('cardModal').classList.add('hidden'); }
+        function baixarCard() {
+            if (!cardAtual) return;
+            const a = document.createElement('a'); a.href = cardAtual.url; a.download = cardAtual.nome; document.body.appendChild(a); a.click(); a.remove();
+            toast('Imagem salva.');
+        }
+        async function enviarCard() {
+            if (!cardAtual) return;
+            const file = new File([cardAtual.blob], cardAtual.nome, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file], text: cardAtual.texto, title: 'Economiza Alequizão' }); fecharCard(); return; }
+                catch (e) { if (e && e.name === 'AbortError') return; }
+            }
+            baixarCard();
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(cardAtual.texto)}`, '_blank');
+        }
+        function copiarTextoCard() {
+            if (!cardAtual) return;
+            (navigator.clipboard ? navigator.clipboard.writeText(cardAtual.texto) : Promise.reject()).then(() => toast('Texto copiado.'), () => toast('Não deu para copiar.', true));
+        }
+        document.addEventListener('click', e => { if (e.target.id === 'cardModal') fecharCard(); });
+
+        /* ---- montagem dos cards por tipo ---- */
+        function cardProduto(idx) {
             const item = currentData[idx]; if (!item) return;
-            const p = item.produto, est = item.estabelecimento || {}, end = est.endereco || {};
+            const p = item.produto, v = p.venda || {}, est = item.estabelecimento || {}, end = est.endereco || {};
+            const fuel = abaAtual === 'combustivel';
             const mapa = (end.latitude && end.longitude) ? `https://www.google.com/maps?q=${end.latitude},${end.longitude}` : '';
-            const loja = est.nomeFantasia || est.razaoSocial || 'loja';
-            const texto = `🛒 Achei *${p.descricao}* por *${fmtPreco(p.venda.valorVenda)}*!\n🏪 ${loja}\n📍 ${mapa}\n\n🔍 Pesquise e economize no *Economiza Alequizão*:\n👉 ${window.location.href.split('#')[0]}`;
-            if (navigator.share) navigator.share({ title:'Economiza Alequizão', text: texto }).catch(()=>{});
-            else window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`, '_blank');
+            const loja = est.nomeFantasia || est.razaoSocial || 'Estabelecimento';
+            const dist = distancia(LOCAL.latitude, LOCAL.longitude, end.latitude, end.longitude);
+            const unidade = p.unidadeMedida || (fuel ? 'LITRO' : 'UN');
+            const UNID = { UN:'unidade', UND:'unidade', UNID:'unidade', PC:'peça', PÇ:'peça', L:'litro', LT:'litro', LITRO:'litro', KG:'kg', G:'grama', CX:'caixa', PCT:'pacote', FD:'fardo', PAR:'par', M:'metro', MT:'metro', M2:'m²', DZ:'dúzia', SC:'saco', FR:'frasco', GL:'galão' };
+            const unidTxt = fuel ? 'litro' : (UNID[String(unidade).toUpperCase().replace(/[^A-ZÇ0-9]/g, '')] || String(unidade).toLowerCase());
+            const chips = [];
+            if (idx === 0) chips.push({ t: '🏆 Menor preço encontrado', cor: '#7a5600', fundo: '#fdf0c2' });
+            if (v.dataVenda) chips.push({ t: 'Última venda ' + String(tempoRelativo(v.dataVenda)).replace(/^Há /, 'há ') });
+            if (item.vendasNoLocal > 0) chips.push({ t: `Vendido ${item.vendasNoLocal}× nesta loja` });
+            if (dist) chips.push({ t: `${String(dist).replace('.', ',')} km de você` });
+            if (!fuel && p.gtin && p.gtin !== '0') chips.push({ t: 'Cód. ' + p.gtin, cor: '#5d6b62', fundo: '#eef1ec' });
+            const declarado = v.valorDeclarado && v.valorDeclarado != v.valorVenda ? `Preço declarado ${fmtPreco(v.valorDeclarado)} · pago ${fmtPreco(v.valorVenda)}` : '';
+            const dados = {
+                rotulo: fuel ? 'Combustível mais barato' : 'Achei mais barato',
+                titulo: p.descricao || p.descricaoSefaz || 'Produto',
+                preco: fmtPreco(v.valorVenda), unidade: 'por ' + unidTxt, precoNota: declarado,
+                chips, loja,
+                endereco: [end.nomeLogradouro, end.numeroImovel].filter(Boolean).join(', '),
+                cidade: [end.bairro, end.municipio].filter(Boolean).join(' · '),
+                rodape: fuel ? 'Compare gasolina, álcool, diesel e GNV nos postos perto de você.' : 'Pesquise qualquer produto e veja onde está mais barato perto de você.'
+            };
+            const texto = `${fuel ? '⛽' : '🛒'} Achei *${p.descricao}* por *${fmtPreco(v.valorVenda)}*${fuel ? ' o litro' : ''}!\n🏪 ${loja}${mapa ? `\n📍 ${mapa}` : ''}\n\n🔍 Pesquise e economize no *Economiza Alequizão*:\n👉 ${CARD_SITE}${fuel ? 'combustiveis' : ''}`;
+            abrirCard(dados, texto, (fuel ? 'combustivel-' : 'produto-') + String(p.descricao || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40));
+        }
+        function compartilhar(idx) { cardProduto(idx); }
+
+        function cardLoja() {
+            if (!lojaAtual) return;
+            const L = lojaAtual, nome = L.nome || ('CNPJ ' + L.cnpj);
+            const mapa = (L.latitude && L.longitude) ? `https://www.google.com/maps?q=${L.latitude},${L.longitude}` : '';
+            const link = `${CARD_SITE}loja/${L.cnpj}`;
+            const vendas48 = lojaVendas48.length, prod48 = new Set(lojaVendas48.map(v => (v.codigo || '') + '|' + (v.gtin || ''))).size;
+            const chips = [{ t: `${lojaProdutos.length} produto${lojaProdutos.length === 1 ? '' : 's'} com preço` }];
+            if (vendas48) chips.push({ t: `${vendas48} venda${vendas48 === 1 ? '' : 's'} nas últimas 48 h` });
+            const ultima = lojaProdutos.map(p => p.ultima_venda).filter(Boolean).sort().pop();
+            if (ultima) chips.push({ t: 'Última venda ' + String(tempoRelativo(ultima)).replace(/^Há /, 'há '), cor: '#5d6b62', fundo: '#eef1ec' });
+            const top = lojaProdutos.slice().sort((a, b) => (b.vendas || 0) - (a.vendas || 0)).slice(0, 6)
+                .map(p => ({ a: `${p.descricao || ('Cód. ' + p.codigo)}  ·  ${Number(p.vendas || 0)} ${Number(p.vendas || 0) === 1 ? 'venda' : 'vendas'}`, b: fmtPreco(p.valor_atual) }));
+            const dados = {
+                rotulo: 'Preços nesta loja', titulo: nome, chips, linhas: top,
+                ondeRotulo: 'ENDEREÇO', endereco: [L.logradouro, L.numero].filter(Boolean).join(', '), cidade: [L.bairro, L.municipio].filter(Boolean).join(' · '),
+                rodape: 'Veja todos os produtos e preços desta loja no link.'
+            };
+            const texto = `🏪 *${nome}*\n📍 ${[L.logradouro, L.numero, L.bairro, L.municipio].filter(Boolean).join(', ')}${mapa ? `\n🗺️ ${mapa}` : ''}\n🛒 ${lojaProdutos.length} produto(s) com preço${vendas48 ? ` · ${vendas48} venda(s) nas últimas 48 h` : ''}\n\n🔍 Veja todos os preços desta loja no *Economiza Alequizão*:\n👉 ${link}`;
+            abrirCard(dados, texto, 'loja-' + String(nome).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40));
+        }
+        function cardProdutoLoja(i) {
+            const p = (window._lojaItensRender || [])[i]; if (!p || !lojaAtual) return;
+            const L = lojaAtual, nome = L.nome || ('CNPJ ' + L.cnpj);
+            const mapa = (L.latitude && L.longitude) ? `https://www.google.com/maps?q=${L.latitude},${L.longitude}` : '';
+            const chips = [];
+            if (p.ultima_venda) chips.push({ t: 'Última venda ' + String(tempoRelativo(p.ultima_venda)).replace(/^Há /, 'há ') });
+            if (p.vendas) chips.push({ t: `Vendido ${Number(p.vendas)}× nesta loja` });
+            if (p.gtin && p.gtin !== '0') chips.push({ t: 'Cód. ' + p.gtin, cor: '#5d6b62', fundo: '#eef1ec' });
+            const dados = {
+                rotulo: 'Preço registrado', titulo: p.descricao || ('Cód. ' + p.codigo), preco: fmtPreco(p.valor_atual),
+                precoNota: p.menor != p.maior ? `Já variou de ${fmtPreco(p.menor)} a ${fmtPreco(p.maior)}` : '',
+                chips, loja: nome, endereco: [L.logradouro, L.numero].filter(Boolean).join(', '), cidade: [L.bairro, L.municipio].filter(Boolean).join(' · ')
+            };
+            const texto = `🛒 *${p.descricao}* por *${fmtPreco(p.valor_atual)}*\n🏪 ${nome}${mapa ? `\n📍 ${mapa}` : ''}\n\n🔍 Veja todos os preços desta loja no *Economiza Alequizão*:\n👉 ${CARD_SITE}loja/${L.cnpj}`;
+            abrirCard(dados, texto, 'produto-' + String(p.descricao || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40));
         }
 
         function abrirModalHistorico(idx) {

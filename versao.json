@@ -1,5 +1,5 @@
 {
-  "versao": "2.1.1",
-  "data": "2026-10-30 11:11",
-  "descricao": "Erro 'Unexpected token <' corrigido: SEFAZ fora devolve 503 em JSON (Cloudflare não troca mais pela página HTML), 2ª tentativa automática na SEFAZ e no app, mensagens de erro humanas; /index.php oculto da URL"
+  "versao": "2.1.2",
+  "data": "2026-10-30 11:25",
+  "descricao": "Enviar agora gera card de imagem (1080×1350) com texto e link: produtos, combustíveis, página da loja e produtos da loja; prévia com Salvar, Copiar texto e Enviar"
 }

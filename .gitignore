@@ -1,0 +1,8 @@
+/.env
+/cache_status/
+/apk/
+*.bak*
+*.log
+*.tar.gz
+node_modules/
+.user.ini

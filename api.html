@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<!--
+  Economiza Alequizão · Desenvolvido por Alequizao <alequizao.dev@gmail.com>
+  https://github.com/alequizao · © 2026 Alequizao. Todos os direitos reservados.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual da API — Economiza Alequizão (Alagoas)</title>
+<meta name="description" content="Documentação completa da API do Economiza Alequizão: pesquisa de produtos e combustíveis, contas de usuário e monitoramento de preços. Dados oficiais da SEFAZ/AL.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://alequizao.com/economizaalagoas/api.html">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="stylesheet" href="vendor/tailwind.css?v=2.0.0">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+body{font-family:'Poppins',sans-serif;color:#1f2937}
+.gradient-text{background:linear-gradient(90deg,#059669,#16a34a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card-head{background:linear-gradient(90deg,#059669,#16a34a)}
+pre{background:#0f172a;color:#e2e8f0;border-radius:.6rem;padding:1rem;overflow-x:auto;font-size:.82rem;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+:not(pre)>code{background:#ecfdf5;color:#047857;padding:.1rem .4rem;border-radius:.3rem;font-size:.85em}
+h2{scroll-margin-top:5rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{border:1px solid #e5e7eb;padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:#f0fdf4}
+.method{font-weight:700;font-size:.7rem;padding:.15rem .5rem;border-radius:.3rem;color:#fff}
+.post{background:#059669}
+.tag{display:inline-block;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:9999px;padding:.1rem .6rem;font-size:.72rem;font-weight:600}
+@media print{.no-print{display:none!important}body{font-size:12px}pre{background:#f3f4f6;color:#111}}
+</style>
+</head>
+<body class="bg-gray-50">
+
+<header class="card-head text-white sticky top-0 z-30 shadow-md no-print">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <a href="index.php" class="flex items-center gap-2 font-bold"><i class="fas fa-barcode text-xl"></i> Economiza Alequizão <span class="font-light">· API</span></a>
+    <div class="flex items-center gap-3 text-sm">
+      <a href="index.php" class="hover:underline"><i class="fas fa-arrow-left mr-1"></i>App</a>
+      <button onclick="window.print()" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg"><i class="fas fa-print mr-1"></i>PDF</button>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-5xl mx-auto px-4 py-8 grid md:grid-cols-[220px_1fr] gap-8">
+
+  <!-- Índice -->
+  <nav class="md:sticky md:top-20 self-start text-sm space-y-1 no-print">
+    <p class="font-semibold text-gray-400 uppercase text-xs mb-2">Conteúdo</p>
+    <a href="#visao" class="block py-1 text-gray-600 hover:text-green-600">1. Visão geral</a>
+    <a href="#auth" class="block py-1 text-gray-600 hover:text-green-600">2. Autenticação (AppToken)</a>
+    <a href="#produtos" class="block py-1 text-gray-600 hover:text-green-600">3. Produtos</a>
+    <a href="#combustivel" class="block py-1 text-gray-600 hover:text-green-600">4. Combustíveis</a>
+    <a href="#resposta" class="block py-1 text-gray-600 hover:text-green-600">5. Formato da resposta</a>
+    <a href="#contas" class="block py-1 text-gray-600 hover:text-green-600">6. Contas de usuário</a>
+    <a href="#monitor" class="block py-1 text-gray-600 hover:text-green-600">7. Monitoramento</a>
+    <a href="#coletor" class="block py-1 text-gray-600 hover:text-green-600">8. Coletor (cron)</a>
+    <a href="#erros" class="block py-1 text-gray-600 hover:text-green-600">9. Erros</a>
+    <a href="#boas" class="block py-1 text-gray-600 hover:text-green-600">10. Boas práticas</a>
+  </nav>
+
+  <main class="space-y-12 min-w-0">
+
+    <div>
+      <h1 class="text-3xl font-bold"><span class="gradient-text">Manual da API</span></h1>
+      <p class="text-gray-600 mt-2">Economiza Alequizão — pesquisa de preços, contas e monitoramento em Alagoas. Versão 2.0 · Base URL: <code>https://alequizao.com/economizaalagoas/</code></p>
+      <p class="text-gray-500 text-sm mt-1">Dados oficiais da SEFAZ/AL (projeto Economiza Alagoas) · notas fiscais NF-e e NFC-e.</p>
+    </div>
+
+    <!-- 1 -->
+    <section id="visao">
+      <h2 class="text-2xl font-bold mb-3">1. Visão geral</h2>
+      <p class="text-gray-700">A API é dividida em três componentes:</p>
+      <table class="mt-3">
+        <tr><th>Arquivo</th><th>Função</th><th>Autenticação</th></tr>
+        <tr><td><code>api.php</code></td><td>Pesquisa de produtos e combustíveis (proxy da SEFAZ com cache de 15 min e histórico de preços).</td><td>Pública</td></tr>
+        <tr><td><code>app.php</code></td><td>Contas de usuário e monitoramento de produtos/combustíveis.</td><td>Sessão (cookie)</td></tr>
+        <tr><td><code>coletar.php</code></td><td>Coletor agendado (cron) que acumula as vendas dos itens monitorados.</td><td>Token / CLI</td></tr>
+      </table>
+      <p class="text-gray-700 mt-3">Todas as requisições usam <code>Content-Type: application/json</code> e o método <span class="method post">POST</span> (exceto o coletor por GET/CLI). Respostas são JSON em UTF-8.</p>
+    </section>
+
+    <!-- 2 -->
+    <section id="auth">
+      <h2 class="text-2xl font-bold mb-3">2. Autenticação (AppToken)</h2>
+      <p class="text-gray-700">O <code>api.php</code> é público e usa o token padrão do sistema para falar com a SEFAZ. Se você tiver um token próprio da SEFAZ, envie-o no cabeçalho <code>AppToken</code>:</p>
+      <pre>AppToken: seu_token_da_sefaz</pre>
+      <p class="text-gray-700">O <code>app.php</code> usa sessão por cookie: após <code>login</code> ou <code>registrar</code>, o cookie de sessão é enviado automaticamente pelo navegador (use <code>credentials: 'same-origin'</code> no fetch).</p>
+    </section>
+
+    <!-- 3 -->
+    <section id="produtos">
+      <h2 class="text-2xl font-bold mb-3">3. Pesquisa de Produtos</h2>
+      <p><span class="method post">POST</span> <code>api.php?metodo=produto</code></p>
+      <p class="text-gray-700 mt-2">Pesquise por <strong>nome</strong> (<code>descricao</code>) <em>ou</em> <strong>código de barras</strong> (<code>gtin</code>).</p>
+      <table class="mt-3">
+        <tr><th>Campo</th><th>Descrição</th></tr>
+        <tr><td><code>descricao</code></td><td>Texto de busca (3 a 50 caracteres). Ex.: "arroz 5kg".</td></tr>
+        <tr><td><code>gtin</code></td><td>Código de barras (8 a 14 dígitos). Alternativo à descrição.</td></tr>
+        <tr><td><code>latitude</code>, <code>longitude</code></td><td>Localização do usuário. Padrão: Maceió (-9.6498, -35.7089).</td></tr>
+        <tr><td><code>raio</code></td><td>Raio de busca em km (1 a 15). Padrão: 15.</td></tr>
+        <tr><td><code>cnpj</code></td><td>Opcional. Filtra por um CNPJ específico (no lugar de lat/lon).</td></tr>
+        <tr><td><code>codigoIBGE</code></td><td>Opcional. Filtra por município (código IBGE de AL).</td></tr>
+        <tr><td><code>dias</code></td><td>Período da pesquisa, 1 a 10 dias. Padrão: 5.</td></tr>
+        <tr><td><code>pagina</code></td><td>Número da página (1 a 9999). Padrão: 1.</td></tr>
+        <tr><td><code>registrosPorPagina</code></td><td>Registros por página (50 a 5000). Padrão: 100.</td></tr>
+      </table>
+      <p class="text-gray-700 mt-4 font-medium">Exemplo (cURL):</p>
+      <pre>curl -X POST 'https://alequizao.com/economizaalagoas/api.php?metodo=produto' \
+  -H 'Content-Type: application/json' \
+  -d '{ "descricao": "COCA COLA 2L", "latitude": -9.6498, "longitude": -35.7089, "raio": 10, "dias": 5 }'</pre>
+      <p class="text-gray-700 mt-4 font-medium">Exemplo por código de barras (JavaScript):</p>
+      <pre>fetch('https://alequizao.com/economizaalagoas/api.php?metodo=produto', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ gtin: '7894900011517', raio: 15 })
+}).then(r => r.json()).then(d => console.log(d.conteudo));</pre>
+    </section>
+
+    <!-- 4 -->
+    <section id="combustivel">
+      <h2 class="text-2xl font-bold mb-3">4. Pesquisa de Combustíveis</h2>
+      <p><span class="method post">POST</span> <code>api.php?metodo=combustivel</code></p>
+      <p class="text-gray-700 mt-2">Informe o <code>tipoCombustivel</code> desejado:</p>
+      <table class="mt-3">
+        <tr><th>Código</th><th>Combustível</th></tr>
+        <tr><td>1</td><td>Gasolina Comum</td></tr>
+        <tr><td>2</td><td>Gasolina Aditivada</td></tr>
+        <tr><td>3</td><td>Álcool (Etanol)</td></tr>
+        <tr><td>4</td><td>Diesel Comum</td></tr>
+        <tr><td>5</td><td>Diesel Aditivado (S10)</td></tr>
+        <tr><td>6</td><td>GNV (Gás Natural Veicular)</td></tr>
+      </table>
+      <p class="text-gray-700 mt-4 font-medium">Exemplo:</p>
+      <pre>curl -X POST 'https://alequizao.com/economizaalagoas/api.php?metodo=combustivel' \
+  -H 'Content-Type: application/json' \
+  -d '{ "tipoCombustivel": 1, "latitude": -9.6498, "longitude": -35.7089, "raio": 15, "dias": 3 }'</pre>
+      <p class="text-gray-600 text-sm mt-2">O formato de resposta segue o mesmo padrão da pesquisa de produtos.</p>
+    </section>
+
+    <!-- 5 -->
+    <section id="resposta">
+      <h2 class="text-2xl font-bold mb-3">5. Formato da resposta</h2>
+      <p class="text-gray-700">Cabeçalho <code>X-Cache</code> indica a origem: <span class="tag">HIT</span> (cache) · <span class="tag">MISS</span> (consulta nova) · <span class="tag">STALE</span> (cache antigo por indisponibilidade da SEFAZ).</p>
+      <pre>{
+  "totalRegistros": 3436,
+  "totalPaginas": 35,
+  "pagina": 1,
+  "registrosPorPagina": 100,
+  "conteudo": [
+    {
+      "produto": {
+        "codigo": "123456",
+        "descricao": "COCA COLA 2L",
+        "descricaoSefaz": "REFRIG COCA COLA PET 2L",
+        "gtin": "7894900011517",
+        "ncm": "22021000",
+        "unidadeMedida": "UN",
+        "venda": { "dataVenda": "2026-06-08T10:01:15Z", "valorDeclarado": 8.49, "valorVenda": 7.99 }
+      },
+      "estabelecimento": {
+        "cnpj": "08950629000104",
+        "nomeFantasia": "MERCADO EXEMPLO",
+        "endereco": { "nomeLogradouro": "AV FERNANDES LIMA", "numeroImovel": "1500",
+                      "bairro": "FAROL", "municipio": "MACEIO", "latitude": -9.6569, "longitude": -35.7330 }
+      },
+      "historico": [
+        { "price": "8.4900", "date": "2026-06-01 09:12:00" },
+        { "price": "7.9900", "date": "2026-06-08 10:01:15" }
+      ]
+    }
+  ]
+}</pre>
+      <p class="text-gray-700 mt-2">O campo <code>historico</code> é exclusivo do Economiza Alequizão (evolução dos preços coletados por este sistema).</p>
+    </section>
+
+    <!-- 6 -->
+    <section id="contas">
+      <h2 class="text-2xl font-bold mb-3">6. Contas de usuário</h2>
+      <p class="text-gray-700">Endpoints em <code>app.php?acao=...</code> (POST JSON). Respondem <code>{ "ok": true|false, ... }</code>.</p>
+
+      <h3 class="font-semibold mt-4 mb-1">Registrar — <code>app.php?acao=registrar</code></h3>
+      <pre>{ "nome": "João", "email": "joao@email.com", "senha": "minhasenha" }
+→ { "ok": true, "usuario": { "id": 1, "nome": "João", "email": "joao@email.com" } }</pre>
+
+      <h3 class="font-semibold mt-4 mb-1">Login — <code>app.php?acao=login</code></h3>
+      <pre>{ "email": "joao@email.com", "senha": "minhasenha" }
+→ { "ok": true, "usuario": { "id": 1, "nome": "João", "email": "joao@email.com" } }</pre>
+
+      <h3 class="font-semibold mt-4 mb-1">Sessão atual — <code>app.php?acao=sessao</code></h3>
+      <pre>→ { "ok": true, "usuario": { "id": 1, "nome": "João", "email": "..." } }   // ou usuario: null</pre>
+
+      <h3 class="font-semibold mt-4 mb-1">Logout — <code>app.php?acao=logout</code></h3>
+      <pre>→ { "ok": true }</pre>
+      <p class="text-gray-600 text-sm mt-2">As senhas são gravadas com hash (bcrypt via <code>password_hash</code>). A sessão dura 30 dias.</p>
+    </section>
+
+    <!-- 7 -->
+    <section id="monitor">
+      <h2 class="text-2xl font-bold mb-3">7. Monitoramento de preços</h2>
+      <p class="text-gray-700">Requer login. Permite acompanhar tudo que foi vendido de um produto ou combustível desde a última conferida.</p>
+
+      <h3 class="font-semibold mt-4 mb-1">Adicionar — <code>app.php?acao=monitor_add</code></h3>
+      <p class="text-gray-700 text-sm">Informe <strong>um</strong> critério: <code>gtin</code>, <code>descricao</code> ou <code>tipoCombustivel</code> (1–6).</p>
+      <pre>// Produto por código de barras
+{ "gtin": "7894900011517", "raio": 15, "latitude": -9.65, "longitude": -35.73 }
+
+// Produto por descrição
+{ "descricao": "CAFE 500G", "raio": 10 }
+
+// Combustível
+{ "tipoCombustivel": 1, "descricao": "Gasolina Comum", "raio": 15 }
+→ { "ok": true, "id": 7 }</pre>
+
+      <h3 class="font-semibold mt-4 mb-1">Listar — <code>app.php?acao=monitor_list</code></h3>
+      <pre>→ { "ok": true, "monitoramentos": [
+     { "id": 7, "rotulo": "CAFE 500G", "tipo": "descricao", "novidades": 3, "raio": 10, "ultima_checagem": "2026-06-08 12:00:00" }
+   ] }</pre>
+      <p class="text-gray-600 text-sm mt-1"><code>novidades</code> = quantas vendas novas existem desde a última visualização.</p>
+
+      <h3 class="font-semibold mt-4 mb-1">Ver detalhes — <code>app.php?acao=monitor_ver</code></h3>
+      <p class="text-gray-700 text-sm">Faz uma consulta ao vivo na SEFAZ, acumula no histórico, retorna as vendas novas e o histórico completo, e marca como visto.</p>
+      <pre>{ "id": 7 }
+→ {
+  "ok": true,
+  "monitor": { "id": 7, "rotulo": "CAFE 500G", ... },
+  "novas":     [ { "descricao": "...", "valor": 12.9, "data_venda": "...", "loja": "...", "endereco": "...", "latitude": -9.6, "longitude": -35.7 } ],
+  "historico": [ ... ]
+}</pre>
+
+      <h3 class="font-semibold mt-4 mb-1">Remover — <code>app.php?acao=monitor_remove</code></h3>
+      <pre>{ "id": 7 } → { "ok": true }</pre>
+    </section>
+
+    <!-- 8 -->
+    <section id="coletor">
+      <h2 class="text-2xl font-bold mb-3">8. Coletor (cron)</h2>
+      <p class="text-gray-700">Consulta a SEFAZ periodicamente para cada item monitorado, acumulando as vendas mesmo quando o usuário não está pesquisando.</p>
+      <pre># Linha de comando (sem token):
+php /www/wwwroot/alequizao.com/economizaalagoas/coletar.php
+
+# HTTP (com token do .env):
+curl "https://alequizao.com/economizaalagoas/coletar.php?token=SEU_TOKEN"
+
+# Crontab — a cada 30 minutos:
+*/30 * * * * php /www/wwwroot/alequizao.com/economizaalagoas/coletar.php >> /var/log/economiza_coletor.log 2>&1</pre>
+    </section>
+
+    <!-- 9 -->
+    <section id="erros">
+      <h2 class="text-2xl font-bold mb-3">9. Códigos de erro</h2>
+      <table>
+        <tr><th>HTTP</th><th>Significado</th></tr>
+        <tr><td>400</td><td>Requisição inválida (ex.: sem critério de produto / ação inválida).</td></tr>
+        <tr><td>401</td><td>Não autenticado (login necessário) ou credenciais incorretas.</td></tr>
+        <tr><td>405</td><td>Método não permitido (use POST).</td></tr>
+        <tr><td>409</td><td>Conflito (e-mail já cadastrado / item já monitorado).</td></tr>
+        <tr><td>422</td><td>Dados inválidos (e-mail, senha curta, etc.).</td></tr>
+        <tr><td>4xx</td><td>Erro repassado pela SEFAZ (ex.: token inválido).</td></tr>
+        <tr><td>502</td><td>Falha de conexão com a SEFAZ e sem cache disponível.</td></tr>
+      </table>
+      <pre>{ "message": "Informe descricao ou gtin do produto." }
+{ "ok": false, "message": "E-mail ou senha incorretos." }</pre>
+    </section>
+
+    <!-- 10 -->
+    <section id="boas">
+      <h2 class="text-2xl font-bold mb-3">10. Boas práticas</h2>
+      <ul class="list-disc pl-5 space-y-1 text-gray-700">
+        <li>Respeite o cache de 15 minutos; evite repetir a mesma consulta em intervalos curtos.</li>
+        <li>Cada loja define a própria descrição — use palavras-chave e abreviações ao pesquisar produtos.</li>
+        <li>As datas seguem o padrão UTC (ISO 8601). Converta para o fuso de Alagoas (UTC-3).</li>
+        <li>Para monitorar produtos, prefira o <strong>código de barras (GTIN)</strong> — é mais preciso que a descrição.</li>
+        <li>O acesso é gratuito; para alta demanda, monte uma camada intermediária própria.</li>
+      </ul>
+      <p class="text-gray-500 text-sm mt-6 border-t pt-4">Suporte: <a class="text-green-600" href="https://wa.me/5582988717072">WhatsApp (82) 98871-7072</a> · alequizao.dev@gmail.com · Maceió - AL · Desenvolvido por Alex Junior Calado (Alequizão).</p>
+    </section>
+
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+RewriteEngine On
+
+# Protege arquivos sensíveis (config, credenciais e libs internas)
+<FilesMatch "^(\.env|credenciais\.txt|db\.php|sefaz\.php|email\.php|paginas\.php|publicar\.sh)$">
+    Require all denied
+</FilesMatch>
+
+# sitemap dinâmico
+RewriteRule ^sitemap\.xml$ index.php [L]
+
+# Roteamento amigável -> index.php (preserva arquivos/pastas e o api.php reais)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]

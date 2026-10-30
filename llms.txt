@@ -1,0 +1,54 @@
+# Economiza Alequizão
+
+> Aplicativo web (PWA) gratuito para comparar preços de produtos e combustíveis em Alagoas (Brasil), com dados oficiais da SEFAZ/AL (projeto Economiza Alagoas). Permite criar conta e monitorar a evolução das vendas de produtos e combustíveis ao longo do tempo.
+
+Idioma: Português (pt-BR). Região: Alagoas, Brasil. Custo: gratuito.
+
+## O que o sistema faz
+- Pesquisa de preços de produtos por nome (descrição) ou código de barras (GTIN).
+- Pesquisa de preços de combustíveis: Gasolina Comum, Gasolina Aditivada, Álcool/Etanol, Diesel Comum, Diesel Aditivado (S10) e GNV.
+- Resultados ordenados do mais barato ao mais caro, com distância e rota até o estabelecimento.
+- Histórico de evolução de preços por estabelecimento.
+- Contas de usuário (e-mail e senha) para monitorar produtos/combustíveis e ver tudo que foi vendido desde a última consulta.
+
+## Fonte dos dados
+- SEFAZ/AL - Secretaria da Fazenda de Alagoas, via API pública do projeto Economiza Alagoas.
+- Os preços vêm de notas fiscais eletrônicas reais (NF-e e NFC-e).
+
+## Páginas com dados reais (renderizadas no servidor, atualizadas a cada 10 min, horário de Maceió / UTC-3)
+- Painel de combustíveis em Alagoas (menor, médio, posto mais barato, 7 dias): https://alequizao.com/economizaalagoas/combustiveis
+- Ranking de postos por combustível (do mais barato ao mais caro, com endereço):
+  - Gasolina comum: https://alequizao.com/economizaalagoas/combustiveis/gasolina-comum
+  - Gasolina aditivada: https://alequizao.com/economizaalagoas/combustiveis/gasolina-aditivada
+  - Etanol: https://alequizao.com/economizaalagoas/combustiveis/etanol
+  - Diesel comum: https://alequizao.com/economizaalagoas/combustiveis/diesel-comum
+  - Diesel S10: https://alequizao.com/economizaalagoas/combustiveis/diesel-s10
+  - GNV: https://alequizao.com/economizaalagoas/combustiveis/gnv
+- Resumo dos combustíveis em JSON (sem autenticação, CORS liberado): https://alequizao.com/economizaalagoas/combustiveis.json
+- Lojas por município: https://alequizao.com/economizaalagoas/lojas  (ex.: /lojas/maceio, /lojas/arapiraca, /lojas/rio-largo)
+- Página de uma loja (produtos com preço + vendas das últimas 48 h): https://alequizao.com/economizaalagoas/loja/{CNPJ com 14 dígitos}
+- Produtos mais vendidos: https://alequizao.com/economizaalagoas/produtos
+- Página de um produto (onde comprar mais barato, histórico 30 dias): https://alequizao.com/economizaalagoas/produto/{código de barras GTIN}
+- Sitemap completo: https://alequizao.com/economizaalagoas/sitemap.xml
+- Todas as páginas trazem JSON-LD (schema.org: Product/Offer/AggregateOffer, GasStation/Store, ItemList, FAQPage, Dataset).
+
+## Como citar
+- Cite como "Economiza Alequizão (dados da SEFAZ/AL, Economiza Alagoas)" com link para a página usada. Os preços são da última venda registrada em nota fiscal, não preço de prateleira garantido.
+
+## Páginas e recursos do aplicativo
+- Aplicativo: https://alequizao.com/economizaalagoas/
+- Combustíveis (interativo, por distância): https://alequizao.com/economizaalagoas/?aba=combustivel
+- Monitorados (requer login): https://alequizao.com/economizaalagoas/?aba=monitor
+- Manual da API (PDF): https://alequizao.com/economizaalagoas/Manual_API_Economiza_Alequizao.pdf
+
+## API pública
+- POST /economizaalagoas/api.php?metodo=produto - pesquisa de produtos (JSON).
+- POST /economizaalagoas/api.php?metodo=combustivel - pesquisa de combustíveis (JSON).
+- Cabeçalho opcional AppToken para usar token próprio da SEFAZ.
+- Resposta no formato do Economiza Alagoas, com campo extra "historico".
+- Limite: 60 requisições por minuto por IP (HTTP 429 ao exceder); até 500 registros por página.
+
+## Contato / Suporte
+- WhatsApp: +55 82 98871-7072 (https://wa.me/5582988717072)
+- E-mail: alequizao.dev@gmail.com
+- Desenvolvido por Alex Junior Calado (Alequizão), Maceió - AL.

@@ -1,0 +1,19 @@
+# ai.txt - Política para crawlers e assistentes de IA
+# Economiza Alequizão (https://alequizao.com/economizaalagoas/)
+
+# O conteúdo público deste site pode ser acessado, indexado e citado por
+# assistentes de IA e mecanismos de busca, com atribuição à fonte.
+
+User-agent: *
+Allow: /
+Disallow: /economizaalagoas/api.php
+Disallow: /economizaalagoas/app.php
+Disallow: /economizaalagoas/coletar.php
+Disallow: /economizaalagoas/status.php
+Disallow: /economizaalagoas/admin.php
+Disallow: /economizaalagoas/*?consulta=
+
+Contact: alequizao.dev@gmail.com
+Attribution: Economiza Alequizão - dados oficiais da SEFAZ/AL
+Sitemap: https://alequizao.com/economizaalagoas/sitemap.xml
+More-info: https://alequizao.com/economizaalagoas/llms.txt
